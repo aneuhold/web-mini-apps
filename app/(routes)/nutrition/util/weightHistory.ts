@@ -42,7 +42,7 @@ export const weightHistory: WeightEntry[] = [
   { date: '2026-11-19', weightLb: 181.8 },
   { date: '2026-11-18', weightLb: 180.5 },
   { date: '2026-11-17', weightLb: 180.1 },
-  { date: '2026-11-16', weightLb: 181.6 },
+  { date: '2026-11-16', weightLb: 181.6, note: 'Bulk start (Sun 11/15)' },
   { date: '2026-11-13', weightLb: 177.2 },
   { date: '2026-11-12', weightLb: 180.3 },
   { date: '2026-11-11', weightLb: 180.3 },
