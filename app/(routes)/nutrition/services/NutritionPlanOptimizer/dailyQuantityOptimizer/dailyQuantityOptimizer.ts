@@ -1,4 +1,5 @@
 import type { DietPhase, Food, MacroFloors, MacroTotals } from '../../../util/types';
+import macroScorer from '../macroScorer';
 import type { FoodBounds, ScoringConfig } from '../optimizerTypes';
 import foodPrep from './foodPrep';
 import groupBuilder from './groupBuilder';
@@ -51,9 +52,9 @@ class DailyQuantityOptimizer {
     floors: MacroFloors,
     phase: DietPhase
   ): Map<Food, number> {
-    const config: ScoringConfig = { targets, floors, phase };
+    const config = macroScorer.buildConfig(targets, floors, phase);
     const foods = foodPrep.expand(bounds);
-    const { indices } = this.bestPlanAcrossStarts(foods, config);
+    const { indices } = this.#bestPlanAcrossStarts(foods, config);
 
     const quantities = new Map<Food, number>();
     for (let i = 0; i < foods.length; i++) {
@@ -72,7 +73,7 @@ class DailyQuantityOptimizer {
    * @param foods - Foods to assign.
    * @param config - Scoring configuration.
    */
-  private bestPlanAcrossStarts(
+  #bestPlanAcrossStarts(
     foods: PreppedFood[],
     config: ScoringConfig
   ): { score: number; indices: number[] } {

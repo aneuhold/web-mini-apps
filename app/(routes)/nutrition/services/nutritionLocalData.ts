@@ -1,35 +1,14 @@
+import type { AllNutritionSwapStates, NutritionViewState } from '../util/types';
 import {
   DayType,
   DietPhase,
   isDayType,
   isDietPhase,
   isFoodCategory,
-  isFoodOverrideMode
+  isFoodOverrideMode,
+  isPlainObject
 } from '../util/types';
-import type { AllSwapStates } from './nutritionVariants';
 import nutritionVariants from './nutritionVariants';
-
-const STORAGE_KEY = 'v2-nutrition:view-state';
-
-/**
- * Everything the nutrition route persists between sessions: the per-(phase ×
- * day-type) swap toggles, the active phase tab, and the active day-type tab.
- * One key, one shape, one read/write.
- */
-export type NutritionViewState = {
-  swapStates: AllSwapStates;
-  activePhase: DietPhase;
-  activeDayType: DayType;
-};
-
-const defaultViewState = (): NutritionViewState => ({
-  swapStates: nutritionVariants.defaultAllSwapStates(),
-  activePhase: DietPhase.Maintenance,
-  activeDayType: DayType.Training
-});
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * Typed singleton for the nutrition route's `localStorage` slot. SSR-safe
@@ -38,6 +17,8 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
  * need to cast or handle malformed input.
  */
 class NutritionLocalData {
+  static readonly #STORAGE_KEY = 'v2-nutrition:view-state';
+
   /**
    * Read the persisted view state, merging stored swap toggles on top of
    * fresh defaults and falling back to the default phase / day-type when
@@ -45,18 +26,18 @@ class NutritionLocalData {
    * `NutritionViewState`.
    */
   getViewState(): NutritionViewState {
-    if (typeof window === 'undefined') return defaultViewState();
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === null) return defaultViewState();
+    if (typeof window === 'undefined') return this.#defaultViewState();
+    const raw = window.localStorage.getItem(NutritionLocalData.#STORAGE_KEY);
+    if (raw === null) return this.#defaultViewState();
     let stored: unknown;
     try {
       stored = JSON.parse(raw);
     } catch {
-      return defaultViewState();
+      return this.#defaultViewState();
     }
-    if (!isPlainObject(stored)) return defaultViewState();
+    if (!isPlainObject(stored)) return this.#defaultViewState();
     return {
-      swapStates: this.mergeWithDefaultSwapStates(stored.swapStates),
+      swapStates: this.#mergeWithDefaultSwapStates(stored.swapStates),
       activePhase: isDietPhase(stored.activePhase) ? stored.activePhase : DietPhase.Maintenance,
       activeDayType: isDayType(stored.activeDayType) ? stored.activeDayType : DayType.Training
     };
@@ -69,7 +50,15 @@ class NutritionLocalData {
    */
   setViewState(state: NutritionViewState): void {
     if (typeof window === 'undefined') return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(NutritionLocalData.#STORAGE_KEY, JSON.stringify(state));
+  }
+
+  #defaultViewState(): NutritionViewState {
+    return {
+      swapStates: nutritionVariants.defaultAllSwapStates(),
+      activePhase: DietPhase.Maintenance,
+      activeDayType: DayType.Training
+    };
   }
 
   /**
@@ -82,7 +71,7 @@ class NutritionLocalData {
    *
    * @param stored
    */
-  private mergeWithDefaultSwapStates(stored: unknown): AllSwapStates {
+  #mergeWithDefaultSwapStates(stored: unknown): AllNutritionSwapStates {
     const fresh = nutritionVariants.defaultAllSwapStates();
 
     // Bail if the stored blob isn't an object at all.

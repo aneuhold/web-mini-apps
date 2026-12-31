@@ -1,5 +1,6 @@
 import type { Food, FoodCategory, MacroFloors, MacroTotals } from '../../../util/types';
 import { DietPhase } from '../../../util/types';
+import macroScorer from '../macroScorer';
 import type { FoodBounds, ScoringConfig } from '../optimizerTypes';
 import foodPrep from './foodPrep';
 import type { PreppedFood } from './types';
@@ -64,4 +65,4 @@ export const makeConfig = (
   targets: MacroTotals,
   phase: DietPhase = DietPhase.Maintenance,
   floors: MacroFloors = { protein: 0, carbs: 0, fat: 0 }
-): ScoringConfig => ({ targets, floors, phase });
+): ScoringConfig => macroScorer.buildConfig(targets, floors, phase);

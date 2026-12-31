@@ -2,12 +2,6 @@ import type { Food } from '../../util/types';
 import type { FoodBounds } from './optimizerTypes';
 
 /**
- * Multiplier applied to a food's reference serving size to derive a
- * practical per-meal ceiling when the food declares no explicit max.
- */
-const PRACTICAL_MAX_SERVINGS_PER_MEAL = 4;
-
-/**
  * Computes the set of valid daily quantities for each candidate food given
  * the number of meal slots in the plan (Phase 1 of the optimization).
  *
@@ -17,6 +11,12 @@ const PRACTICAL_MAX_SERVINGS_PER_MEAL = 4;
  */
 class FoodBoundsCalculator {
   /**
+   * Multiplier applied to a food's reference serving size to derive a
+   * practical per-meal ceiling when the food declares no explicit max.
+   */
+  static readonly #PRACTICAL_MAX_SERVINGS_PER_MEAL = 4;
+
+  /**
    * Compute bounds for every food in the candidate pool. Each food's daily
    * floor and ceiling come from its own `minServingAmountPerPlan` /
    * `maxServingAmountPerPlan`, which variant resolution has already baked in.
@@ -25,7 +25,7 @@ class FoodBoundsCalculator {
    * @param numMeals - Number of meal slots in the plan.
    */
   computeAllBounds(foods: Food[], numMeals: number): FoodBounds[] {
-    return foods.map((food) => this.computeBounds(food, numMeals));
+    return foods.map((food) => this.#computeBounds(food, numMeals));
   }
 
   /**
@@ -37,18 +37,19 @@ class FoodBoundsCalculator {
    * @param food - The food to evaluate.
    * @param numMeals - How many meal slots exist in the plan.
    */
-  private computeBounds(food: Food, numMeals: number): FoodBounds {
+  #computeBounds(food: Food, numMeals: number): FoodBounds {
     const step = food.allowedStepServingAmountPerMeal ?? food.serving.amount;
     const perMealMin = food.minServingAmountPerMeal ?? 0;
     const perMealMax =
-      food.maxServingAmountPerMeal ?? food.serving.amount * PRACTICAL_MAX_SERVINGS_PER_MEAL;
+      food.maxServingAmountPerMeal ??
+      food.serving.amount * FoodBoundsCalculator.#PRACTICAL_MAX_SERVINGS_PER_MEAL;
 
     const dailyMax = Math.min(perMealMax * numMeals, food.maxServingAmountPerPlan ?? Infinity);
     const requiredDailyMin = food.minServingAmountPerPlan ?? 0;
     const minUnits = perMealMin > 0 ? Math.ceil(perMealMin / step) : 0;
     const maxUnits = Math.floor(perMealMax / step);
 
-    const validDailyQuantities = this.buildValidSet(
+    const validDailyQuantities = this.#buildValidSet(
       step,
       minUnits,
       maxUnits,
@@ -74,7 +75,7 @@ class FoodBoundsCalculator {
    * @param dailyMax - Ceiling on daily quantity to bound the search.
    * @param requiredDailyMin - Floor on daily quantity; 0 disables the floor.
    */
-  private buildValidSet(
+  #buildValidSet(
     step: number,
     minUnits: number,
     maxUnits: number,
@@ -89,7 +90,7 @@ class FoodBoundsCalculator {
     const maxN = Math.floor(dailyMax / step);
 
     for (let n = minN; n <= maxN; n++) {
-      if (this.isFeasible(n, minUnits, maxUnits, numMeals)) {
+      if (this.#isFeasible(n, minUnits, maxUnits, numMeals)) {
         valid.push(n * step);
       }
     }
@@ -106,7 +107,7 @@ class FoodBoundsCalculator {
    * @param maxUnits - Maximum steps per active meal.
    * @param numMeals - Upper bound on the number of active meals.
    */
-  private isFeasible(n: number, minUnits: number, maxUnits: number, numMeals: number): boolean {
+  #isFeasible(n: number, minUnits: number, maxUnits: number, numMeals: number): boolean {
     const kMin = Math.ceil(n / maxUnits);
     const kMax = minUnits === 0 ? numMeals : Math.min(numMeals, Math.floor(n / minUnits));
     return kMin <= kMax;

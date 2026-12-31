@@ -4,9 +4,8 @@ import Footer from '$components/Footer';
 import NextLink from 'next/link';
 import { useEffect, useState } from 'react';
 import VariantSection from './components/VariantSection';
-import type { NutritionViewState } from './services/nutritionLocalData';
 import nutritionLocalData from './services/nutritionLocalData';
-import type { SwapState } from './services/nutritionVariants';
+import type { NutritionViewState, NutritionSwapState } from './util/types';
 import { DAY_TYPE_LABEL, DayType, DietPhase } from './util/types';
 
 const PHASE_ORDER: DietPhase[] = [DietPhase.Cutting, DietPhase.Bulking, DietPhase.Maintenance];
@@ -45,7 +44,7 @@ export default function NutritionPage() {
 
   const { swapStates, activePhase, activeDayType } = viewState;
 
-  const updateSwapState = (next: SwapState): void => {
+  const updateSwapState = (next: NutritionSwapState): void => {
     setViewState((prev) => ({
       ...prev,
       swapStates: {
@@ -115,10 +114,6 @@ export default function NutritionPage() {
 
       <NextLink href="/nutrition/stats" data-stats-button>
         View Stats →
-      </NextLink>
-
-      <NextLink href="/nutrition/fogo" data-explainer-button>
-        Fogo de Chão Tracker →
       </NextLink>
 
       <a href="/index-files/nutrition-optimizer-explainer.html" data-explainer-button>

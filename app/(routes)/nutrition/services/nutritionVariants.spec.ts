@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { almonds, riceCakeWhiteCheddar } from '../util/foods';
+import type { NutritionSwapState } from '../util/types';
 import { DayType, DietPhase, FoodOverrideMode } from '../util/types';
-import type { SwapState } from './nutritionVariants';
 import nutritionVariants from './nutritionVariants';
 
-const withOverride = (foodId: string, mode: FoodOverrideMode, amount: number): SwapState => ({
+const withOverride = (
+  foodId: string,
+  mode: FoodOverrideMode,
+  amount: number
+): NutritionSwapState => ({
   ...nutritionVariants.defaultSwapState(DietPhase.Cutting, DayType.Training),
   overrides: { [foodId]: { mode, amount } }
 });
 
 /** Servings of one food across the whole optimized day, in its serving unit. */
-const servingsInPlan = (foodId: string, state: SwapState): number =>
+const servingsInPlan = (foodId: string, state: NutritionSwapState): number =>
   nutritionVariants
     .getOptimizedPlan(DietPhase.Cutting, DayType.Training, state)
     .meals.flatMap((meal) => meal.items)
@@ -66,7 +70,7 @@ describe('nutritionVariants.getOptimizedPlan', () => {
 describe('nutritionVariants.buildKey', () => {
   it('keys variants by override mode and amount, leaving override-free keys unchanged', () => {
     const base = nutritionVariants.defaultSwapState(DietPhase.Cutting, DayType.Training);
-    const keyOf = (state: SwapState) =>
+    const keyOf = (state: NutritionSwapState) =>
       nutritionVariants.buildKey(DietPhase.Cutting, DayType.Training, state);
 
     expect(keyOf(base)).not.toContain('@');

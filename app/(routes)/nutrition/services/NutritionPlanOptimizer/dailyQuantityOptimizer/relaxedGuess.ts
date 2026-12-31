@@ -88,7 +88,7 @@ class RelaxedGuess {
       if (maxChange < 1e-6) break;
     }
 
-    return foods.map((f, i) => this.nearestQuantityIndex(f.quantities, amount[i]));
+    return foods.map((f, i) => this.#nearestQuantityIndex(f.quantities, amount[i]));
   }
 
   /**
@@ -99,7 +99,7 @@ class RelaxedGuess {
    * @param sorted - Ascending list of valid quantities.
    * @param target - Fractional quantity to snap.
    */
-  private nearestQuantityIndex(sorted: number[], target: number): number {
+  #nearestQuantityIndex(sorted: number[], target: number): number {
     let bestIdx = 0;
     let bestDist = Infinity;
     for (let i = 0; i < sorted.length; i++) {

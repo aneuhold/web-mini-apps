@@ -1,49 +1,61 @@
-import type { Food, MacroTotals } from '../../util/types';
+import type { Food, MacroFloors, MacroTotals } from '../../util/types';
 import { DietPhase } from '../../util/types';
 import type { ScoringConfig, ScoringWeights } from './optimizerTypes';
-
-const PHASE_WEIGHTS: Record<DietPhase, ScoringWeights> = {
-  [DietPhase.Maintenance]: {
-    caloriesAbove: 10,
-    caloriesBelow: 10,
-    proteinAbove: 4,
-    proteinBelow: 4,
-    fatAbove: 0,
-    fatBelow: 0,
-    carbsAbove: 3,
-    carbsBelow: 3,
-    belowFloor: 15
-  },
-  [DietPhase.Cutting]: {
-    caloriesAbove: 10,
-    caloriesBelow: 10,
-    // Light penalty for cutting protein surplus. We want most to go to carbs.
-    proteinAbove: 2,
-    proteinBelow: 5,
-    fatAbove: 3,
-    fatBelow: 15,
-    carbsAbove: 0,
-    carbsBelow: 0,
-    belowFloor: 15
-  },
-  [DietPhase.Bulking]: {
-    caloriesAbove: 10,
-    caloriesBelow: 10,
-    proteinAbove: 3,
-    proteinBelow: 15,
-    fatAbove: 3,
-    fatBelow: 15,
-    carbsAbove: 0,
-    carbsBelow: 0,
-    belowFloor: 15
-  }
-};
 
 /**
  * Scores macro combinations against plan targets and RP hard floors.
  * Lower score = closer to the optimum.
  */
 class MacroScorer {
+  static readonly #PHASE_WEIGHTS: Record<DietPhase, ScoringWeights> = {
+    [DietPhase.Maintenance]: {
+      caloriesAbove: 10,
+      caloriesBelow: 10,
+      proteinAbove: 4,
+      proteinBelow: 4,
+      fatAbove: 0,
+      fatBelow: 0,
+      carbsAbove: 3,
+      carbsBelow: 3,
+      belowFloor: 15
+    },
+    [DietPhase.Cutting]: {
+      caloriesAbove: 10,
+      caloriesBelow: 10,
+      // Light penalty for cutting protein surplus. We want most to go to carbs.
+      proteinAbove: 2,
+      proteinBelow: 5,
+      fatAbove: 3,
+      fatBelow: 15,
+      carbsAbove: 0,
+      carbsBelow: 0,
+      belowFloor: 15
+    },
+    [DietPhase.Bulking]: {
+      caloriesAbove: 10,
+      caloriesBelow: 10,
+      proteinAbove: 3,
+      proteinBelow: 15,
+      fatAbove: 3,
+      fatBelow: 15,
+      carbsAbove: 0,
+      carbsBelow: 0,
+      belowFloor: 15
+    }
+  };
+
+  /**
+   * Build the config that `score` evaluates against, resolving the phase's
+   * penalty weights once so scoring does no lookup per call.
+   *
+   * @param targets - Macro targets for the day.
+   * @param floors - RP hard minimums per macro (0 when no floor applies).
+   * @param phase - Diet phase; selects the penalty weights.
+   */
+  buildConfig(targets: MacroTotals, floors: MacroFloors, phase: DietPhase): ScoringConfig {
+    return { targets, floors, weights: MacroScorer.#PHASE_WEIGHTS[phase] };
+  }
+
   /**
    * Compute the weighted penalty score for actual macros vs. targets and floors.
    * Each macro has independent weights for below-target vs. above-target deltas,
@@ -55,11 +67,10 @@ class MacroScorer {
    * pulling toward the calorie-driven target.
    *
    * @param actual - Actual macro totals to evaluate.
-   * @param config - Targets, RP floors, and diet phase.
+   * @param config - Targets, RP floors, and penalty weights.
    */
   score(actual: MacroTotals, config: ScoringConfig): number {
-    const { targets, floors, phase } = config;
-    const w = PHASE_WEIGHTS[phase];
+    const { targets, floors, weights: w } = config;
 
     const calDelta = actual.calories - targets.calories;
     const protDelta = actual.protein - targets.protein;

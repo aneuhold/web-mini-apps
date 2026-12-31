@@ -1,12 +1,6 @@
 import { parseArgs } from 'util';
-import nutritionStatsCalculator, {
-  DEFAULT_BULK_RATE_PERCENT,
-  DEFAULT_CUT_RATE_PERCENT,
-  DEFAULT_TREND_WEEKS,
-  type ActivityRow,
-  type AnalysisRow,
-  type WeekBucket
-} from '../services/nutritionStatsCalculator';
+import nutritionStatsCalculator from '../services/nutritionStatsCalculator';
+import type { CalorieTargetsRow, TemplateAnalysisRow, WeightTrendBucket } from '../util/types';
 import { weightHistory } from '../util/weightHistory';
 
 type CliArgs = {
@@ -31,19 +25,26 @@ const parseCli = (): CliArgs => {
     strict: true
   });
 
-  const weeks = values.weeks !== undefined ? Number(values.weeks) : DEFAULT_TREND_WEEKS;
+  const weeks =
+    values.weeks !== undefined
+      ? Number(values.weeks)
+      : nutritionStatsCalculator.DEFAULT_TREND_WEEKS;
   if (!Number.isInteger(weeks) || weeks < 2) {
     throw new Error('--weeks must be an integer ≥ 2');
   }
 
   const cutRatePercent =
-    values['cut-rate'] !== undefined ? Number(values['cut-rate']) : DEFAULT_CUT_RATE_PERCENT;
+    values['cut-rate'] !== undefined
+      ? Number(values['cut-rate'])
+      : nutritionStatsCalculator.DEFAULT_CUT_RATE_PERCENT;
   if (!Number.isFinite(cutRatePercent) || cutRatePercent <= 0) {
     throw new Error('--cut-rate must be a positive number (percent of bodyweight per week)');
   }
 
   const bulkRatePercent =
-    values['bulk-rate'] !== undefined ? Number(values['bulk-rate']) : DEFAULT_BULK_RATE_PERCENT;
+    values['bulk-rate'] !== undefined
+      ? Number(values['bulk-rate'])
+      : nutritionStatsCalculator.DEFAULT_BULK_RATE_PERCENT;
   if (!Number.isFinite(bulkRatePercent) || bulkRatePercent <= 0) {
     throw new Error('--bulk-rate must be a positive number (percent of bodyweight per week)');
   }
@@ -71,7 +72,7 @@ const formatSigned = (value: number): string => `${value >= 0 ? '+' : ''}${value
  *
  * @param buckets
  */
-const printTrendTable = (buckets: WeekBucket[]): void => {
+const printTrendTable = (buckets: WeightTrendBucket[]): void => {
   console.log('\n=== Weight Trend ===\n');
   console.log('Window                    | Entries | Avg lb  | Δ vs prior |  %/wk');
   console.log('--------------------------+---------+---------+------------+--------');
@@ -101,7 +102,7 @@ const printTrendTable = (buckets: WeekBucket[]): void => {
  * @param bulkRatePercent
  */
 const printTargetsTable = (
-  rows: ActivityRow[],
+  rows: CalorieTargetsRow[],
   bodyweightLb: number,
   cutRatePercent: number,
   bulkRatePercent: number
@@ -139,7 +140,7 @@ const printTargetsTable = (
  * @param rows
  * @param bodyweightLb
  */
-const printAnalysis = (rows: AnalysisRow[], bodyweightLb: number): void => {
+const printAnalysis = (rows: TemplateAnalysisRow[], bodyweightLb: number): void => {
   console.log(`\n=== Plan Templates @ ${bodyweightLb.toFixed(1)} lb ===\n`);
   console.log(
     `Targets are derived: each template's phase + activity level against this bodyweight.`

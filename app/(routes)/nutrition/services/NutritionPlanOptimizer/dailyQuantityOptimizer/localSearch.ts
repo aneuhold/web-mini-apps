@@ -3,27 +3,6 @@ import type { ScoringConfig } from '../optimizerTypes';
 import macroMath from './macroMath';
 import type { GroupChoice, PreppedFood, Workspace } from './types';
 
-/** A move only counts as an improvement if it beats the current score by this much. */
-const IMPROVEMENT_EPS = 1e-9;
-
-/**
- * Safety cap on how many combinations a single paired-group move may scan
- * (`choices[a] × choices[b]`), so two large fine-step foods can't make the
- * pairwise pass blow up. With the current foods the largest pair is
- * almonds × peanut butter (~78k), so this never actually fires — it's a guard
- * against future foods.
- *
- * Caveat if it ever does fire: a skipped pair's two foods are still optimized
- * individually (by the single-food pass and the multi-start plans), but the
- * one joint move between them is skipped. That only matters if both foods have
- * a large fine-step range *and* their macros are coupled (e.g. a gram-measured
- * carb source paired with a protein source) — the result would stay feasible
- * and near-optimal but could miss that specific two-food trade. If such a food
- * is ever added, prefer windowing the larger group (scan a range around its
- * current amount) over raising this blindly.
- */
-const MAX_PAIR_CHOICES = 200_000;
-
 /**
  * The hill-climbing core of Phase 2. Given one starting plan it climbs to the
  * local best with two move types that keep it from stalling:
@@ -34,6 +13,27 @@ const MAX_PAIR_CHOICES = 200_000;
  *                              — the trade no single move can make.
  */
 class LocalSearch {
+  /** A move only counts as an improvement if it beats the current score by this much. */
+  static readonly #IMPROVEMENT_EPS = 1e-9;
+
+  /**
+   * Safety cap on how many combinations a single paired-group move may scan
+   * (`choices[a] × choices[b]`), so two large fine-step foods can't make the
+   * pairwise pass blow up. With the current foods the largest pair is
+   * almonds × peanut butter (~78k), so this never actually fires — it's a guard
+   * against future foods.
+   *
+   * Caveat if it ever does fire: a skipped pair's two foods are still optimized
+   * individually (by the single-food pass and the multi-start plans), but the
+   * one joint move between them is skipped. That only matters if both foods have
+   * a large fine-step range *and* their macros are coupled (e.g. a gram-measured
+   * carb source paired with a protein source) — the result would stay feasible
+   * and near-optimal but could miss that specific two-food trade. If such a food
+   * is ever added, prefer windowing the larger group (scan a range around its
+   * current amount) over raising this blindly.
+   */
+  static readonly #MAX_PAIR_CHOICES = 200_000;
+
   /**
    * Hill-climb `indices` in place until no move improves it, then return its
    * score. Each sweep makes the best single-food move for every group, then the
@@ -66,8 +66,8 @@ class LocalSearch {
 
     let improved = true;
     while (improved) {
-      const movedSingle = this.improveEachGroup(workspace);
-      const movedPair = this.improveEachGroupPair(workspace);
+      const movedSingle = this.#improveEachGroup(workspace);
+      const movedPair = this.#improveEachGroupPair(workspace);
       improved = movedSingle || movedPair;
     }
     return macroScorer.score(workspace.totals, config);
@@ -82,7 +82,9 @@ class LocalSearch {
    *
    * @param w - The local-search workspace (mutated in place).
    */
-  private improveEachGroup(w: Workspace): boolean {
+  #improveEachGroup(w: Workspace): boolean {
+    // Read once: the browser build compiles private field reads into helper calls.
+    const improvementEps = LocalSearch.#IMPROVEMENT_EPS;
     let improved = false;
     for (let g = 0; g < w.groups.length; g++) {
       const without = macroMath.totalsExcluding(w, [g]);
@@ -90,7 +92,7 @@ class LocalSearch {
       let bestChoice: GroupChoice | null = null;
       for (const choice of w.choices[g]) {
         const score = macroMath.scoreAfter(without, [choice], w.config);
-        if (score < bestScore - IMPROVEMENT_EPS) {
+        if (score < bestScore - improvementEps) {
           bestScore = score;
           bestChoice = choice;
         }
@@ -118,11 +120,13 @@ class LocalSearch {
    *
    * @param w - The local-search workspace (mutated in place).
    */
-  private improveEachGroupPair(w: Workspace): boolean {
+  #improveEachGroupPair(w: Workspace): boolean {
+    // Read once: the browser build compiles private field reads into helper calls.
+    const improvementEps = LocalSearch.#IMPROVEMENT_EPS;
     let improved = false;
     for (let a = 0; a < w.groups.length; a++) {
       for (let b = a + 1; b < w.groups.length; b++) {
-        const [choicesA, choicesB] = this.pairChoiceSubsets(w, a, b);
+        const [choicesA, choicesB] = this.#pairChoiceSubsets(w, a, b);
         const without = macroMath.totalsExcluding(w, [a, b]);
         let bestScore = macroScorer.score(w.totals, w.config);
         let bestA: GroupChoice | null = null;
@@ -130,7 +134,7 @@ class LocalSearch {
         for (const choiceA of choicesA) {
           for (const choiceB of choicesB) {
             const score = macroMath.scoreAfter(without, [choiceA, choiceB], w.config);
-            if (score < bestScore - IMPROVEMENT_EPS) {
+            if (score < bestScore - improvementEps) {
               bestScore = score;
               bestA = choiceA;
               bestB = choiceB;
@@ -163,19 +167,20 @@ class LocalSearch {
    * @param a - First group index.
    * @param b - Second group index.
    */
-  private pairChoiceSubsets(w: Workspace, a: number, b: number): [GroupChoice[], GroupChoice[]] {
+  #pairChoiceSubsets(w: Workspace, a: number, b: number): [GroupChoice[], GroupChoice[]] {
     const choicesA = w.choices[a];
     const choicesB = w.choices[b];
-    if (choicesA.length * choicesB.length <= MAX_PAIR_CHOICES) return [choicesA, choicesB];
+    const maxPairChoices = LocalSearch.#MAX_PAIR_CHOICES;
+    if (choicesA.length * choicesB.length <= maxPairChoices) return [choicesA, choicesB];
 
     // Keep the smaller list whole; give the larger as wide a window as the
     // budget allows against the smaller's full length.
     if (choicesA.length <= choicesB.length) {
-      const room = Math.max(1, Math.floor(MAX_PAIR_CHOICES / choicesA.length));
-      return [choicesA, this.windowAroundCurrent(w, b, room)];
+      const room = Math.max(1, Math.floor(maxPairChoices / choicesA.length));
+      return [choicesA, this.#windowAroundCurrent(w, b, room)];
     }
-    const room = Math.max(1, Math.floor(MAX_PAIR_CHOICES / choicesB.length));
-    return [this.windowAroundCurrent(w, a, room), choicesB];
+    const room = Math.max(1, Math.floor(maxPairChoices / choicesB.length));
+    return [this.#windowAroundCurrent(w, a, room), choicesB];
   }
 
   /**
@@ -187,10 +192,10 @@ class LocalSearch {
    * @param g - Group index.
    * @param size - Maximum number of choices to return.
    */
-  private windowAroundCurrent(w: Workspace, g: number, size: number): GroupChoice[] {
+  #windowAroundCurrent(w: Workspace, g: number, size: number): GroupChoice[] {
     const choices = w.choices[g];
     if (choices.length <= size) return choices;
-    const center = this.currentChoiceIndex(w, g);
+    const center = this.#currentChoiceIndex(w, g);
     let start = center - Math.floor(size / 2);
     start = Math.max(0, Math.min(start, choices.length - size));
     return choices.slice(start, start + size);
@@ -204,7 +209,7 @@ class LocalSearch {
    * @param w - The local-search workspace.
    * @param g - Group index.
    */
-  private currentChoiceIndex(w: Workspace, g: number): number {
+  #currentChoiceIndex(w: Workspace, g: number): number {
     const choices = w.choices[g];
     for (let j = 0; j < choices.length; j++) {
       if (choices[j].assign.every(([food, quantity]) => w.indices[food] === quantity)) return j;

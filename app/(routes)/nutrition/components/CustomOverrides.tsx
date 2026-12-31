@@ -1,5 +1,5 @@
-import type { FoodOverride, SwapState } from '../services/nutritionVariants';
 import { allFoods } from '../util/foods';
+import type { FoodOverride, NutritionSwapState } from '../util/types';
 import { FoodOverrideMode, isFoodOverrideMode } from '../util/types';
 import styles from './CustomOverrides.module.css';
 import OverrideAmountInput from './OverrideAmountInput';
@@ -25,8 +25,8 @@ const CustomOverrides = ({
   swapState,
   onSwapStateChange
 }: {
-  swapState: SwapState;
-  onSwapStateChange: (next: SwapState) => void;
+  swapState: NutritionSwapState;
+  onSwapStateChange: (next: NutritionSwapState) => void;
 }) => {
   const overrideEntries = Object.entries(swapState.overrides);
   const unusedFoods = allFoods.filter((food) => !(food.id in swapState.overrides));

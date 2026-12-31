@@ -11,30 +11,30 @@ import { ActivityLevel, DietPhase } from '../util/types';
 import macroScorer from './NutritionPlanOptimizer/macroScorer';
 import nutritionStatsCalculator from './nutritionStatsCalculator';
 
-const KCAL_PER_G_PROTEIN = 4;
-const KCAL_PER_G_CARBS = 4;
-const KCAL_PER_G_FAT = 9;
-/** Cutting protein target (above the universal 1.0 g/lb baseline to spare muscle). */
-const CUTTING_PROTEIN_G_PER_LB = 1.2;
-/** Universal RP protein baseline: bulking & maintenance target, cutting hard floor. */
-const PROTEIN_BASELINE_G_PER_LB = 1.0;
-/** Universal RP fat floor; also the cutting & bulking fat target. */
-const FAT_FLOOR_G_PER_LB = 0.3;
-/** Bulking carb floor — sits below the remainder-based carb target. */
-const BULKING_CARB_FLOOR_G_PER_LB = 1.0;
-
-const ACTIVITY_CARB_MULTIPLIER: Record<ActivityLevel, number> = {
-  [ActivityLevel.NonTraining]: 0.5,
-  [ActivityLevel.Light]: 1.0,
-  [ActivityLevel.Moderate]: 1.5,
-  [ActivityLevel.Hard]: 2.0
-};
-
 /**
  * Computes macro totals for nutrition plan items, meals, and full days,
  * and formats those totals for display in the plan table.
  */
 class NutritionPlanCalculator {
+  static readonly #KCAL_PER_G_PROTEIN = 4;
+  static readonly #KCAL_PER_G_CARBS = 4;
+  static readonly #KCAL_PER_G_FAT = 9;
+  /** Cutting protein target (above the universal 1.0 g/lb baseline to spare muscle). */
+  static readonly #CUTTING_PROTEIN_G_PER_LB = 1.2;
+  /** Universal RP protein baseline: bulking & maintenance target, cutting hard floor. */
+  static readonly #PROTEIN_BASELINE_G_PER_LB = 1.0;
+  /** Universal RP fat floor; also the cutting & bulking fat target. */
+  static readonly #FAT_FLOOR_G_PER_LB = 0.3;
+  /** Bulking carb floor — sits below the remainder-based carb target. */
+  static readonly #BULKING_CARB_FLOOR_G_PER_LB = 1.0;
+
+  static readonly #ACTIVITY_CARB_MULTIPLIER: Record<ActivityLevel, number> = {
+    [ActivityLevel.NonTraining]: 0.5,
+    [ActivityLevel.Light]: 1.0,
+    [ActivityLevel.Moderate]: 1.5,
+    [ActivityLevel.Hard]: 2.0
+  };
+
   /**
    * Derive the daily macro target for a plan from its diet phase and
    * activity level, sized against the weight log's current trend bodyweight.
@@ -49,23 +49,34 @@ class NutritionPlanCalculator {
     const t = nutritionStatsCalculator.calorieTargetFor(phase, activityLevel, bw);
     switch (phase) {
       case DietPhase.Cutting: {
-        const protein = CUTTING_PROTEIN_G_PER_LB * bw;
-        const fat = FAT_FLOOR_G_PER_LB * bw;
-        const carbs = (t - protein * KCAL_PER_G_PROTEIN - fat * KCAL_PER_G_FAT) / KCAL_PER_G_CARBS;
+        const protein = NutritionPlanCalculator.#CUTTING_PROTEIN_G_PER_LB * bw;
+        const fat = NutritionPlanCalculator.#FAT_FLOOR_G_PER_LB * bw;
+        const carbs =
+          (t -
+            protein * NutritionPlanCalculator.#KCAL_PER_G_PROTEIN -
+            fat * NutritionPlanCalculator.#KCAL_PER_G_FAT) /
+          NutritionPlanCalculator.#KCAL_PER_G_CARBS;
         return { calories: t, protein, carbs, fat };
       }
       case DietPhase.Bulking: {
-        const protein = PROTEIN_BASELINE_G_PER_LB * bw;
-        const fat = FAT_FLOOR_G_PER_LB * bw;
-        const carbs = (t - protein * KCAL_PER_G_PROTEIN - fat * KCAL_PER_G_FAT) / KCAL_PER_G_CARBS;
+        const protein = NutritionPlanCalculator.#PROTEIN_BASELINE_G_PER_LB * bw;
+        const fat = NutritionPlanCalculator.#FAT_FLOOR_G_PER_LB * bw;
+        const carbs =
+          (t -
+            protein * NutritionPlanCalculator.#KCAL_PER_G_PROTEIN -
+            fat * NutritionPlanCalculator.#KCAL_PER_G_FAT) /
+          NutritionPlanCalculator.#KCAL_PER_G_CARBS;
         return { calories: t, protein, carbs, fat };
       }
       case DietPhase.Maintenance: {
-        const protein = PROTEIN_BASELINE_G_PER_LB * bw;
-        const carbs = ACTIVITY_CARB_MULTIPLIER[activityLevel] * bw;
+        const protein = NutritionPlanCalculator.#PROTEIN_BASELINE_G_PER_LB * bw;
+        const carbs = NutritionPlanCalculator.#ACTIVITY_CARB_MULTIPLIER[activityLevel] * bw;
         const rawFat =
-          (t - protein * KCAL_PER_G_PROTEIN - carbs * KCAL_PER_G_CARBS) / KCAL_PER_G_FAT;
-        const fat = Math.max(rawFat, FAT_FLOOR_G_PER_LB * bw);
+          (t -
+            protein * NutritionPlanCalculator.#KCAL_PER_G_PROTEIN -
+            carbs * NutritionPlanCalculator.#KCAL_PER_G_CARBS) /
+          NutritionPlanCalculator.#KCAL_PER_G_FAT;
+        const fat = Math.max(rawFat, NutritionPlanCalculator.#FAT_FLOOR_G_PER_LB * bw);
         return { calories: t, protein, carbs, fat };
       }
     }
@@ -90,11 +101,19 @@ class NutritionPlanCalculator {
     const bw = nutritionStatsCalculator.currentBodyweightLb();
     switch (phase) {
       case DietPhase.Cutting:
-        return { protein: PROTEIN_BASELINE_G_PER_LB * bw, carbs: 0, fat: 0 };
+        return {
+          protein: NutritionPlanCalculator.#PROTEIN_BASELINE_G_PER_LB * bw,
+          carbs: 0,
+          fat: 0
+        };
       case DietPhase.Bulking:
-        return { protein: 0, carbs: BULKING_CARB_FLOOR_G_PER_LB * bw, fat: 0 };
+        return {
+          protein: 0,
+          carbs: NutritionPlanCalculator.#BULKING_CARB_FLOOR_G_PER_LB * bw,
+          fat: 0
+        };
       case DietPhase.Maintenance:
-        return { protein: 0, carbs: 0, fat: FAT_FLOOR_G_PER_LB * bw };
+        return { protein: 0, carbs: 0, fat: NutritionPlanCalculator.#FAT_FLOOR_G_PER_LB * bw };
     }
   }
 
@@ -120,9 +139,9 @@ class NutritionPlanCalculator {
    * @param meal - The meal whose items should be summed.
    */
   computeMealTotals(meal: Meal): MacroTotals {
-    const totals = this.emptyTotals();
+    const totals = this.#emptyTotals();
     for (const item of meal.items) {
-      this.addInto(totals, this.computeItemTotals(item));
+      this.#addInto(totals, this.computeItemTotals(item));
     }
     return totals;
   }
@@ -133,9 +152,9 @@ class NutritionPlanCalculator {
    * @param plan - The plan whose meals should be summed.
    */
   computePlanTotals(plan: NutritionPlan): MacroTotals {
-    const totals = this.emptyTotals();
+    const totals = this.#emptyTotals();
     for (const meal of plan.meals) {
-      this.addInto(totals, this.computeMealTotals(meal));
+      this.#addInto(totals, this.computeMealTotals(meal));
     }
     return totals;
   }
@@ -174,11 +193,10 @@ class NutritionPlanCalculator {
    * @param actual - The plan's actual day-total macros (from `computePlanTotals`).
    */
   computeScore(plan: NutritionPlan, actual: MacroTotals): number {
-    return macroScorer.score(actual, {
-      targets: this.computeTargets(plan),
-      floors: this.computeFloors(plan),
-      phase: plan.phase
-    });
+    return macroScorer.score(
+      actual,
+      macroScorer.buildConfig(this.computeTargets(plan), this.computeFloors(plan), plan.phase)
+    );
   }
 
   /**
@@ -246,11 +264,11 @@ class NutritionPlanCalculator {
     return value.toFixed(1);
   }
 
-  private emptyTotals(): MacroTotals {
+  #emptyTotals(): MacroTotals {
     return { calories: 0, protein: 0, carbs: 0, fat: 0 };
   }
 
-  private addInto(target: MacroTotals, addend: MacroTotals): void {
+  #addInto(target: MacroTotals, addend: MacroTotals): void {
     target.calories += addend.calories;
     target.protein += addend.protein;
     target.carbs += addend.carbs;
