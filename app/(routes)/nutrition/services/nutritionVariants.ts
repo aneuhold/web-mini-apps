@@ -1,7 +1,12 @@
 import type { CategoryFood } from '../plans/planTemplates';
 import { planTemplates } from '../plans/planTemplates';
 import { allFoods } from '../util/foods';
-import type { Food, NutritionPlan } from '../util/types';
+import type {
+  AllNutritionSwapStates,
+  Food,
+  NutritionPlan,
+  NutritionSwapState
+} from '../util/types';
 import {
   DayType,
   DietPhase,
@@ -17,68 +22,26 @@ import nutritionPlanOptimizer from './NutritionPlanOptimizer/nutritionPlanOptimi
 import nutritionStatsCalculator from './nutritionStatsCalculator';
 
 /**
- * Full swap-state tree across every (phase × day-type). Keeping per-pair
- * state means editing one combination's toggles never disturbs another's
- * cached variants.
- */
-export type AllSwapStates = Record<DietPhase, Record<DayType, SwapState>>;
-
-/**
- * Per-(phase × day-type) swap state. `optionalFoods` is keyed by `food.id`
- * with `true` meaning the food is included; `categoryFoods` is keyed by the
- * `FoodCategory` enum value with the value being the selected food's `id`;
- * `overrides` is keyed by `food.id` with a custom daily-amount pin that takes
- * precedence over the other two.
- */
-export type SwapState = {
-  optionalFoods: Record<string, boolean>;
-  categoryFoods: Partial<Record<FoodCategory, string>>;
-  overrides: Record<string, FoodOverride>;
-};
-
-/**
- * A user-authored pin on one food's daily total, layered on top of the
- * template toggles. `Minimum` requires at least `amount`; `Exact` pins the
- * daily total to exactly `amount`; `Maximum` caps the daily total at `amount`
- * without requiring any of it. An override always wins over the optional-food
- * and category selections for the same food.
- */
-export type FoodOverride = {
-  mode: FoodOverrideMode;
-  amount: number;
-};
-
-/**
- * A variant key decoded back into the (phase × day-type) it belongs to and
- * the swap state it encodes.
- */
-export type VariantSelection = {
-  phase: DietPhase;
-  dayType: DayType;
-  swapState: SwapState;
-};
-
-const KEY_SEPARATOR = ':';
-const PART_SEPARATOR = ',';
-const ASSIGN_SEPARATOR = '=';
-const OVERRIDE_SEPARATOR = '@';
-const TOGGLE_ON = 'on';
-const TOGGLE_OFF = 'off';
-
-/**
- * `sessionStorage` namespace for memoized optimizer output. Each entry is
- * keyed by the variant key plus the template's `lastUpdatedAt`, so bumping a
- * template's timestamp (as the coaching workflow does after any template
- * edit) invalidates that template's cached variants automatically.
- */
-const OPTIMIZED_PLAN_STORAGE_PREFIX = 'v1-nutrition:optimized-plan:';
-
-/**
  * Single entry point for everything variant-shaped: key building and parsing,
  * default swap states, and plan resolution that optimizes the hand-authored
  * template at runtime.
  */
 class NutritionVariants {
+  static readonly #KEY_SEPARATOR = ':';
+  static readonly #PART_SEPARATOR = ',';
+  static readonly #ASSIGN_SEPARATOR = '=';
+  static readonly #OVERRIDE_SEPARATOR = '@';
+  static readonly #TOGGLE_ON = 'on';
+  static readonly #TOGGLE_OFF = 'off';
+
+  /**
+   * `sessionStorage` namespace for memoized optimizer output. Each entry is
+   * keyed by the variant key plus the template's `lastUpdatedAt`, so bumping a
+   * template's timestamp (as the coaching workflow does after any template
+   * edit) invalidates that template's cached variants automatically.
+   */
+  static readonly #OPTIMIZED_PLAN_STORAGE_PREFIX = 'v1-nutrition:optimized-plan:';
+
   /**
    * Build the variant key from a (phase, dayType, swapState)
    * triple. Parts are sorted alphabetically so the same logical state
@@ -88,29 +51,35 @@ class NutritionVariants {
    * @param dayType
    * @param swapState
    */
-  buildKey(phase: DietPhase, dayType: DayType, swapState: SwapState): string {
+  buildKey(phase: DietPhase, dayType: DayType, swapState: NutritionSwapState): string {
     const template = planTemplates[phase][dayType];
     const parts: string[] = [];
 
     for (const { food } of template.optionalFoods) {
       const on = swapState.optionalFoods[food.id];
-      parts.push(`${food.id}${ASSIGN_SEPARATOR}${on ? TOGGLE_ON : TOGGLE_OFF}`);
+      parts.push(
+        `${food.id}${NutritionVariants.#ASSIGN_SEPARATOR}${on ? NutritionVariants.#TOGGLE_ON : NutritionVariants.#TOGGLE_OFF}`
+      );
     }
 
     for (const categoryFood of template.categoryFoods) {
-      const selected = this.selectedFood(categoryFood, swapState);
-      parts.push(`${categoryFood.category}${ASSIGN_SEPARATOR}${selected.id}`);
+      const selected = this.#selectedFood(categoryFood, swapState);
+      parts.push(`${categoryFood.category}${NutritionVariants.#ASSIGN_SEPARATOR}${selected.id}`);
     }
 
     // Custom overrides aren't bound to the template's swap lists, so they key
     // off `food.id` directly. With no overrides set this adds nothing, leaving
     // existing variant keys (and their caches) unchanged.
     for (const [foodId, { mode, amount }] of Object.entries(swapState.overrides)) {
-      parts.push(`${foodId}${ASSIGN_SEPARATOR}${mode}${OVERRIDE_SEPARATOR}${amount}`);
+      parts.push(
+        `${foodId}${NutritionVariants.#ASSIGN_SEPARATOR}${mode}${NutritionVariants.#OVERRIDE_SEPARATOR}${amount}`
+      );
     }
 
     parts.sort();
-    return [phase, dayType, parts.join(PART_SEPARATOR)].join(KEY_SEPARATOR);
+    return [phase, dayType, parts.join(NutritionVariants.#PART_SEPARATOR)].join(
+      NutritionVariants.#KEY_SEPARATOR
+    );
   }
 
   /**
@@ -119,7 +88,7 @@ class NutritionVariants {
    * @param phase
    * @param dayType
    */
-  defaultSwapState(phase: DietPhase, dayType: DayType): SwapState {
+  defaultSwapState(phase: DietPhase, dayType: DayType): NutritionSwapState {
     const template = planTemplates[phase][dayType];
     const optionalFoods: Record<string, boolean> = {};
     for (const { food } of template.optionalFoods) {
@@ -133,10 +102,10 @@ class NutritionVariants {
   }
 
   /**
-   * Build a fresh `AllSwapStates` with every (phase × day-type) initialised
+   * Build a fresh `AllNutritionSwapStates` with every (phase × day-type) initialised
    * via `defaultSwapState`.
    */
-  defaultAllSwapStates(): AllSwapStates {
+  defaultAllSwapStates(): AllNutritionSwapStates {
     return {
       [DietPhase.Cutting]: {
         [DayType.Training]: this.defaultSwapState(DietPhase.Cutting, DayType.Training),
@@ -178,15 +147,15 @@ class NutritionVariants {
    *
    * @param key
    */
-  parseKey(key: string): VariantSelection | undefined {
-    const segments = key.split(KEY_SEPARATOR);
+  parseKey(key: string) {
+    const segments = key.split(NutritionVariants.#KEY_SEPARATOR);
     if (segments.length < 3) return undefined;
     const [phase, dayType, parts] = segments;
     if (!isDietPhase(phase) || !isDayType(dayType)) return undefined;
 
     const swapState = this.defaultSwapState(phase, dayType);
-    for (const part of parts.split(PART_SEPARATOR)) {
-      const assignIndex = part.indexOf(ASSIGN_SEPARATOR);
+    for (const part of parts.split(NutritionVariants.#PART_SEPARATOR)) {
+      const assignIndex = part.indexOf(NutritionVariants.#ASSIGN_SEPARATOR);
       if (assignIndex === -1) continue;
       const name = part.slice(0, assignIndex);
       const value = part.slice(assignIndex + 1);
@@ -195,12 +164,12 @@ class NutritionVariants {
         swapState.categoryFoods[name] = value;
         continue;
       }
-      if (value === TOGGLE_ON || value === TOGGLE_OFF) {
-        swapState.optionalFoods[name] = value === TOGGLE_ON;
+      if (value === NutritionVariants.#TOGGLE_ON || value === NutritionVariants.#TOGGLE_OFF) {
+        swapState.optionalFoods[name] = value === NutritionVariants.#TOGGLE_ON;
         continue;
       }
 
-      const [mode, rawAmount] = value.split(OVERRIDE_SEPARATOR);
+      const [mode, rawAmount] = value.split(NutritionVariants.#OVERRIDE_SEPARATOR);
       const amount = Number(rawAmount);
       if (isFoodOverrideMode(mode) && amount >= 0) {
         swapState.overrides[name] = { mode, amount };
@@ -216,16 +185,20 @@ class NutritionVariants {
    * @param dayType
    * @param swapState
    */
-  getOptimizedPlan(phase: DietPhase, dayType: DayType, swapState: SwapState): NutritionPlan {
+  getOptimizedPlan(
+    phase: DietPhase,
+    dayType: DayType,
+    swapState: NutritionSwapState
+  ): NutritionPlan {
     const { template } = planTemplates[phase][dayType];
     const id = this.buildKey(phase, dayType, swapState);
     // Targets are derived from the weight log, so a plan's macros move when a
     // weigh-in lands without `lastUpdatedAt` changing. The bodyweight has to
     // key the cache too, or a new weigh-in would keep serving the old plan.
     const bodyweightLb = nutritionStatsCalculator.currentBodyweightLb();
-    const storageKey = `${OPTIMIZED_PLAN_STORAGE_PREFIX}${id}@${template.lastUpdatedAt}@${bodyweightLb}`;
+    const storageKey = `${NutritionVariants.#OPTIMIZED_PLAN_STORAGE_PREFIX}${id}@${template.lastUpdatedAt}@${bodyweightLb}`;
 
-    const cached = this.readCachedPlan(storageKey);
+    const cached = this.#readCachedPlan(storageKey);
     if (cached !== undefined) return cached;
 
     const targetPlan: NutritionPlan = {
@@ -233,7 +206,7 @@ class NutritionVariants {
       id,
       meals: template.meals.map((meal) => ({ ...meal, items: [...meal.items] }))
     };
-    const availableFoods = this.resolveFoods(phase, dayType, swapState);
+    const availableFoods = this.#resolveFoods(phase, dayType, swapState);
     const preWorkoutIndex = targetPlan.meals.findIndex((meal) => meal.name === MealName.PreWorkout);
     const preWorkoutMealIndex = preWorkoutIndex === -1 ? undefined : preWorkoutIndex;
 
@@ -244,7 +217,7 @@ class NutritionVariants {
     });
 
     const plan: NutritionPlan = { ...optimizedPlan, id, title: template.title };
-    this.writeCachedPlan(storageKey, plan);
+    this.#writeCachedPlan(storageKey, plan);
     return plan;
   }
 
@@ -259,7 +232,7 @@ class NutritionVariants {
    * @param dayType
    * @param swapState
    */
-  private resolveFoods(phase: DietPhase, dayType: DayType, swapState: SwapState): Food[] {
+  #resolveFoods(phase: DietPhase, dayType: DayType, swapState: NutritionSwapState): Food[] {
     const { template, optionalFoods, categoryFoods } = planTemplates[phase][dayType];
     const { overrides } = swapState;
 
@@ -288,7 +261,7 @@ class NutritionVariants {
     }
 
     for (const categoryFood of categoryFoods) {
-      const selected = this.selectedFood(categoryFood, swapState);
+      const selected = this.#selectedFood(categoryFood, swapState);
       for (const food of categoryFood.foods) {
         if (food.id === selected.id || food.id in overrides) continue;
         const candidate = pool.get(food.id);
@@ -332,7 +305,7 @@ class NutritionVariants {
    * @param categoryFood
    * @param swapState
    */
-  private selectedFood(categoryFood: CategoryFood, swapState: SwapState): Food {
+  #selectedFood(categoryFood: CategoryFood, swapState: NutritionSwapState): Food {
     const selectedId = swapState.categoryFoods[categoryFood.category];
     return categoryFood.foods.find((food) => food.id === selectedId) ?? categoryFood.foods[0];
   }
@@ -344,7 +317,7 @@ class NutritionVariants {
    *
    * @param storageKey
    */
-  private readCachedPlan(storageKey: string): NutritionPlan | undefined {
+  #readCachedPlan(storageKey: string): NutritionPlan | undefined {
     if (typeof window === 'undefined') return undefined;
     const raw = window.sessionStorage.getItem(storageKey);
     if (raw === null) return undefined;
@@ -365,7 +338,7 @@ class NutritionVariants {
    * @param storageKey
    * @param plan
    */
-  private writeCachedPlan(storageKey: string, plan: NutritionPlan): void {
+  #writeCachedPlan(storageKey: string, plan: NutritionPlan): void {
     if (typeof window === 'undefined') return;
     try {
       window.sessionStorage.setItem(storageKey, JSON.stringify(plan));

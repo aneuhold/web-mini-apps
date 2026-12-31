@@ -2,12 +2,6 @@ import type { Food, Meal, MealItem, MealName } from '../../util/types';
 import type { FoodBounds } from './optimizerTypes';
 
 /**
- * Fraction of a food's calories that must come from carbs before it is
- * classified as "carb-heavy" and assigned to the pre-workout meal first.
- */
-const CARB_HEAVY_THRESHOLD = 0.4;
-
-/**
  * Distributes daily food quantities across meal slots following RP timing
  * recommendations (Phase 3 of the optimization).
  *
@@ -18,6 +12,12 @@ const CARB_HEAVY_THRESHOLD = 0.4;
  * from FoodBounds are respected throughout.
  */
 class MealAllocator {
+  /**
+   * Fraction of a food's calories that must come from carbs before it is
+   * classified as "carb-heavy" and assigned to the pre-workout meal first.
+   */
+  static readonly #CARB_HEAVY_THRESHOLD = 0.4;
+
   /**
    * Populate meal items from daily totals and return the allocated meals.
    *
@@ -54,9 +54,9 @@ class MealAllocator {
       const bounds = boundsMap.get(food);
       if (bounds === undefined) continue;
 
-      const allowedMealIndices = this.computeAllowedMealIndices(food, mealTemplates);
+      const allowedMealIndices = this.#computeAllowedMealIndices(food, mealTemplates);
 
-      const portions = this.computePortions(
+      const portions = this.#computePortions(
         totalQty,
         bounds,
         allowedMealIndices,
@@ -97,7 +97,7 @@ class MealAllocator {
    * @param mealCalories - Running calorie totals per meal at time of call.
    * @param mealWeights - Per-meal calorie-share weights (default 1.0 per meal).
    */
-  private computePortions(
+  #computePortions(
     totalQty: number,
     bounds: FoodBounds,
     allowedMealIndices: number[],
@@ -121,10 +121,10 @@ class MealAllocator {
     const base = Math.floor(n / k);
     const extra = n - base * k;
 
-    const mealOrder = this.buildMealOrder(
+    const mealOrder = this.#buildMealOrder(
       allowedMealIndices,
       preWorkoutMealIndex,
-      this.isCarbHeavy(bounds.food),
+      this.#isCarbHeavy(bounds.food),
       mealCalories,
       mealWeights
     );
@@ -149,7 +149,7 @@ class MealAllocator {
    * @param food - The food being placed.
    * @param mealTemplates - Ordered meal shells from the plan.
    */
-  private computeAllowedMealIndices(food: Food, mealTemplates: Meal[]): number[] {
+  #computeAllowedMealIndices(food: Food, mealTemplates: Meal[]): number[] {
     const excluded = food.excludedMealNames;
     if (excluded === undefined || excluded.length === 0) {
       return mealTemplates.map((_, i) => i);
@@ -167,9 +167,9 @@ class MealAllocator {
    *
    * @param food - Food to classify.
    */
-  private isCarbHeavy(food: Food): boolean {
+  #isCarbHeavy(food: Food): boolean {
     const { calories, carbs } = food.serving;
-    return calories > 0 && (carbs * 4) / calories > CARB_HEAVY_THRESHOLD;
+    return calories > 0 && (carbs * 4) / calories > MealAllocator.#CARB_HEAVY_THRESHOLD;
   }
 
   /**
@@ -186,7 +186,7 @@ class MealAllocator {
    * @param mealCalories - Current calorie totals per meal used for balancing.
    * @param mealWeights - Per-meal calorie-share weights used to bias balance.
    */
-  private buildMealOrder(
+  #buildMealOrder(
     allowedMealIndices: number[],
     preWorkoutMealIndex: number | undefined,
     carbHeavy: boolean,

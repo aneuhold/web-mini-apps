@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ActivityLevel, DietPhase } from '../util/types';
 import type { WeightEntry } from '../util/weightHistory';
-import nutritionStatsCalculator, { MIN_CALORIE_TARGET } from './nutritionStatsCalculator';
+import nutritionStatsCalculator from './nutritionStatsCalculator';
 
 describe('nutritionStatsCalculator.bucketByWeek', () => {
   it('returns no buckets for an empty log', () => {
@@ -74,7 +74,7 @@ describe('nutritionStatsCalculator.calorieTargetFor', () => {
         ActivityLevel.NonTraining,
         BODYWEIGHT_LB
       )
-    ).toBe(MIN_CALORIE_TARGET);
+    ).toBe(nutritionStatsCalculator.MIN_CALORIE_TARGET);
   });
 
   it('honors explicit rate overrides', () => {

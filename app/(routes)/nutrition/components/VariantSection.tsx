@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { planTemplates } from '../plans/planTemplates';
 import nutritionPlanCalculator from '../services/nutritionPlanCalculator';
-import type { SwapState } from '../services/nutritionVariants';
 import nutritionVariants from '../services/nutritionVariants';
+import type { NutritionSwapState } from '../util/types';
 import { DAY_TYPE_LABEL, DayType, DietPhase } from '../util/types';
 import CustomOverrides from './CustomOverrides';
 import VariantTable from './VariantTable';
@@ -21,8 +21,8 @@ const VariantSection = ({
 }: {
   phase: DietPhase;
   dayType: DayType;
-  swapState: SwapState;
-  onSwapStateChange: (next: SwapState) => void;
+  swapState: NutritionSwapState;
+  onSwapStateChange: (next: NutritionSwapState) => void;
 }) => {
   const template = planTemplates[phase][dayType];
   const plan = useMemo(

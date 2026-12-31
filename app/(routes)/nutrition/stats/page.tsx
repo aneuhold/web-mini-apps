@@ -5,11 +5,7 @@ import NextLink from 'next/link';
 import CalorieTargetsTable from '../components/CalorieTargetsTable';
 import TemplateAnalysisTable from '../components/TemplateAnalysisTable';
 import WeightTrendTable from '../components/WeightTrendTable';
-import nutritionStatsCalculator, {
-  DEFAULT_BULK_RATE_PERCENT,
-  DEFAULT_CUT_RATE_PERCENT,
-  DEFAULT_TREND_WEEKS
-} from '../services/nutritionStatsCalculator';
+import nutritionStatsCalculator from '../services/nutritionStatsCalculator';
 import { weightHistory } from '../util/weightHistory';
 
 /**
@@ -19,7 +15,10 @@ import { weightHistory } from '../util/weightHistory';
  * presentation only.
  */
 export default function NutritionStatsPage() {
-  const buckets = nutritionStatsCalculator.bucketByWeek(weightHistory, DEFAULT_TREND_WEEKS);
+  const buckets = nutritionStatsCalculator.bucketByWeek(
+    weightHistory,
+    nutritionStatsCalculator.DEFAULT_TREND_WEEKS
+  );
 
   if (buckets.length === 0) {
     return (
@@ -40,13 +39,13 @@ export default function NutritionStatsPage() {
 
   const targetRows = nutritionStatsCalculator.buildActivityRows(
     latest.averageLb,
-    DEFAULT_CUT_RATE_PERCENT,
-    DEFAULT_BULK_RATE_PERCENT
+    nutritionStatsCalculator.DEFAULT_CUT_RATE_PERCENT,
+    nutritionStatsCalculator.DEFAULT_BULK_RATE_PERCENT
   );
   const analysisRows = nutritionStatsCalculator.buildAnalysisRows(
     latest.averageLb,
-    DEFAULT_CUT_RATE_PERCENT,
-    DEFAULT_BULK_RATE_PERCENT
+    nutritionStatsCalculator.DEFAULT_CUT_RATE_PERCENT,
+    nutritionStatsCalculator.DEFAULT_BULK_RATE_PERCENT
   );
 
   return (
@@ -66,8 +65,8 @@ export default function NutritionStatsPage() {
       <h2 data-stats-section-title>
         RP Calorie Targets @ {latest.averageLb.toFixed(1)} lb
         <small>
-          cut {DEFAULT_CUT_RATE_PERCENT.toFixed(2)}%/wk · bulk{' '}
-          {DEFAULT_BULK_RATE_PERCENT.toFixed(2)}%/wk
+          cut {nutritionStatsCalculator.DEFAULT_CUT_RATE_PERCENT.toFixed(2)}%/wk · bulk{' '}
+          {nutritionStatsCalculator.DEFAULT_BULK_RATE_PERCENT.toFixed(2)}%/wk
         </small>
       </h2>
       <CalorieTargetsTable rows={targetRows} />

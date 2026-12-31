@@ -52,11 +52,10 @@ class NutritionPlanOptimizer {
     );
 
     const actualTotals = macroScorer.computeTotals(dailyQuantities);
-    const score = macroScorer.score(actualTotals, {
-      targets,
-      floors,
-      phase: targetPlan.phase
-    });
+    const score = macroScorer.score(
+      actualTotals,
+      macroScorer.buildConfig(targets, floors, targetPlan.phase)
+    );
 
     const optimizedPlan: NutritionPlan = {
       id: `${targetPlan.id}-optimized`,

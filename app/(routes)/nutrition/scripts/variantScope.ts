@@ -1,8 +1,8 @@
 import { checkbox, select } from '@inquirer/prompts';
 import { parseArgs } from 'util';
 import { planTemplates } from '../plans/planTemplates';
-import type { SwapState } from '../services/nutritionVariants';
 import nutritionVariants from '../services/nutritionVariants';
+import type { NutritionSwapState } from '../util/types';
 import { DayType, DietPhase, isFoodCategory } from '../util/types';
 
 const PHASE_VALUES: DietPhase[] = Object.values(DietPhase);
@@ -41,7 +41,7 @@ export type VariantScope = {
   phase: DietPhase;
   dayType: DayType;
   key: string;
-  swapState: SwapState;
+  swapState: NutritionSwapState;
 };
 
 /**
@@ -109,7 +109,11 @@ export const parseCliArgs = (): CliArgs => {
  * @param dayType
  * @param swapState
  */
-const toScope = (phase: DietPhase, dayType: DayType, swapState: SwapState): VariantScope => ({
+const toScope = (
+  phase: DietPhase,
+  dayType: DayType,
+  swapState: NutritionSwapState
+): VariantScope => ({
   phase,
   dayType,
   key: nutritionVariants.buildKey(phase, dayType, swapState),
@@ -141,7 +145,7 @@ const swapStateFromFlags = (
   dayType: DayType,
   on: string[],
   selections: string[]
-): SwapState => {
+): NutritionSwapState => {
   const { optionalFoods, categoryFoods } = planTemplates[phase][dayType];
   const swapState = nutritionVariants.defaultSwapState(phase, dayType);
 
@@ -200,7 +204,7 @@ const promptDay = async (): Promise<DayType | undefined> =>
  * @param phase
  * @param dayType
  */
-const promptSwapState = async (phase: DietPhase, dayType: DayType): Promise<SwapState> => {
+const promptSwapState = async (phase: DietPhase, dayType: DayType): Promise<NutritionSwapState> => {
   const { optionalFoods, categoryFoods } = planTemplates[phase][dayType];
   const swapState = nutritionVariants.defaultSwapState(phase, dayType);
 

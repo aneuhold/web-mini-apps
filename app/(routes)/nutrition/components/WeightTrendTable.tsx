@@ -1,4 +1,5 @@
-import nutritionStatsCalculator, { type WeekBucket } from '../services/nutritionStatsCalculator';
+import nutritionStatsCalculator from '../services/nutritionStatsCalculator';
+import type { WeightTrendBucket } from '../util/types';
 
 /**
  * Convert a 7-day-window bucket end-date into a compact display label
@@ -7,7 +8,7 @@ import nutritionStatsCalculator, { type WeekBucket } from '../services/nutrition
  *
  * @param bucket
  */
-const formatBucketWindow = (bucket: WeekBucket): string => {
+const formatBucketWindow = (bucket: WeightTrendBucket): string => {
   const start = new Date(`${bucket.startDate}T00:00:00Z`);
   const end = new Date(`${bucket.endDate}T00:00:00Z`);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
@@ -29,7 +30,7 @@ const formatBucketWindow = (bucket: WeekBucket): string => {
  *
  * @param props
  */
-const WeightTrendTable = ({ buckets }: { buckets: WeekBucket[] }) => (
+const WeightTrendTable = ({ buckets }: { buckets: WeightTrendBucket[] }) => (
   <figure>
     <table>
       <thead>

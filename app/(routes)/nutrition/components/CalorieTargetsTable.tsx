@@ -1,4 +1,4 @@
-import type { ActivityRow } from '../services/nutritionStatsCalculator';
+import type { CalorieTargetsRow } from '../util/types';
 
 /**
  * Render the RP calorie reference: one row per activity level, with
@@ -6,7 +6,7 @@ import type { ActivityRow } from '../services/nutritionStatsCalculator';
  *
  * @param props
  */
-const CalorieTargetsTable = ({ rows }: { rows: ActivityRow[] }) => (
+const CalorieTargetsTable = ({ rows }: { rows: CalorieTargetsRow[] }) => (
   <figure>
     <table>
       <thead>

@@ -1,4 +1,4 @@
-import { type AnalysisRow } from '../services/nutritionStatsCalculator';
+import type { TemplateAnalysisRow } from '../util/types';
 
 /**
  * Render the calorie target every (phase × day-type) plan template resolves
@@ -8,7 +8,7 @@ import { type AnalysisRow } from '../services/nutritionStatsCalculator';
  *
  * @param props
  */
-const TemplateAnalysisTable = ({ rows }: { rows: AnalysisRow[] }) => (
+const TemplateAnalysisTable = ({ rows }: { rows: TemplateAnalysisRow[] }) => (
   <figure>
     <table>
       <thead>

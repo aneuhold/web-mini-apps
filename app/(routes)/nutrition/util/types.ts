@@ -1,3 +1,5 @@
+import type { WeightEntry } from './weightHistory';
+
 /**
  * The natural reference serving for a food (e.g. one whole 476g chicken
  * breast, two scoops of whey, one bar). Macros are stored at this serving
@@ -316,3 +318,90 @@ export interface NutritionPlan {
    */
   lastUpdatedAt: string;
 }
+
+/**
+ * Everything the nutrition route persists between sessions: the per-(phase ×
+ * day-type) swap toggles, the active phase tab, and the active day-type tab.
+ * One key, one shape, one read/write.
+ */
+export type NutritionViewState = {
+  swapStates: AllNutritionSwapStates;
+  activePhase: DietPhase;
+  activeDayType: DayType;
+};
+
+/**
+ * Full swap-state tree across every (phase × day-type). Keeping per-pair
+ * state means editing one combination's toggles never disturbs another's
+ * cached variants.
+ */
+export type AllNutritionSwapStates = Record<DietPhase, Record<DayType, NutritionSwapState>>;
+
+/**
+ * Per-(phase × day-type) swap state. `optionalFoods` is keyed by `food.id`
+ * with `true` meaning the food is included; `categoryFoods` is keyed by the
+ * `FoodCategory` enum value with the value being the selected food's `id`;
+ * `overrides` is keyed by `food.id` with a custom daily-amount pin that takes
+ * precedence over the other two.
+ */
+export type NutritionSwapState = {
+  optionalFoods: Record<string, boolean>;
+  categoryFoods: Partial<Record<FoodCategory, string>>;
+  overrides: Record<string, FoodOverride>;
+};
+
+/**
+ * A user-authored pin on one food's daily total, layered on top of the
+ * template toggles. `Minimum` requires at least `amount`; `Exact` pins the
+ * daily total to exactly `amount`; `Maximum` caps the daily total at `amount`
+ * without requiring any of it. An override always wins over the optional-food
+ * and category selections for the same food.
+ */
+export type FoodOverride = {
+  mode: FoodOverrideMode;
+  amount: number;
+};
+
+/**
+ * One 7-day rolling window from the weight log with its average computed.
+ */
+export type WeightTrendBucket = {
+  startDate: string;
+  endDate: string;
+  entries: WeightEntry[];
+  averageLb: number;
+};
+
+/**
+ * Per-activity-level calorie reference at a given bodyweight: maintenance
+ * from RP Table 10.1, plus phase-adjusted cut and bulk targets via the
+ * 3,500-cal rule.
+ */
+export type CalorieTargetsRow = {
+  activityLevel: ActivityLevel;
+  maintenance: number;
+  cut: number;
+  bulk: number;
+};
+
+/**
+ * One (phase × day-type) template's resolved calorie target, alongside the
+ * raw RP figure it came from so a caller can show where `MIN_CALORIE_TARGET`
+ * took over.
+ */
+export type TemplateAnalysisRow = {
+  phase: DietPhase;
+  dayType: DayType;
+  activityLevel: ActivityLevel;
+  calorieTarget: number;
+  rawCalorieTarget: number;
+};
+
+/**
+ * Type guard for a non-null, non-array object, so untrusted values (e.g.
+ * parsed JSON) can be read field by field.
+ *
+ * @param value
+ */
+export const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -1,4 +1,4 @@
-import type { DietPhase, Food, MacroFloors, MacroTotals, NutritionPlan } from '../../util/types';
+import type { Food, MacroFloors, MacroTotals, NutritionPlan } from '../../util/types';
 
 /** Valid daily quantities for a food, pre-computed considering per-meal constraints and numMeals. */
 export type FoodBounds = {
@@ -15,8 +15,8 @@ export type ScoringConfig = {
   targets: MacroTotals;
   /** Per-macro hard minimums in grams; 0 means no floor applies. Drives the heavy `belowFloor` penalty. */
   floors: MacroFloors;
-  /** Diet phase; drives scoring weights and per-macro penalty shapes. */
-  phase: DietPhase;
+  /** Penalty weights of the plan's diet phase; drive the per-macro penalty shapes. */
+  weights: ScoringWeights;
 };
 
 /**
